@@ -1,0 +1,565 @@
+// PublicExam / aimrank database schema
+// Phase 1A: accounts, governance, exams & syllabus, central question bank, import batches.
+// Later phases add tests, responses, mastery, courses and community tables.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Accounts ─────────────────────────────
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  CONTENT_MANAGER
+  REVIEWER
+  EXAM_MANAGER
+  SUPPORT
+}
+
+model User {
+  id               String        @id @default(cuid())
+  name             String
+  email            String?       @unique
+  emailVerifiedAt  DateTime?
+  mobile           String?       @unique // E.164, e.g. +919876543210
+  mobileVerifiedAt DateTime?
+  status           AccountStatus @default(ACTIVE)
+  onboardedAt      DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  profile       CandidateProfile?
+  registrations CandidateExamRegistration[]
+  consents      CandidateConsent[]
+  sessions      Session[]
+  roles         UserRole[]
+  auditLogs     AuditLog[]
+
+  questionsCreated QuestionVersion[] @relation("VersionAuthor")
+  reviews          QuestionReview[]
+  importBatches    ImportBatch[]
+
+  @@map("users")
+}
+
+model UserRole {
+  userId    String
+  role      AdminRole
+  grantedAt DateTime  @default(now())
+  grantedBy String?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@map("user_roles")
+}
+
+model CandidateProfile {
+  userId            String    @id
+  preferredLanguage String    @default("en")
+  state             String?
+  education         String?
+  employmentStatus  String?
+  coachingInstitute String?
+  dateOfBirth       DateTime? @db.Date
+  updatedAt         DateTime  @updatedAt
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("candidate_profile")
+}
+
+model CandidateExamRegistration {
+  id         String     @id @default(cuid())
+  userId     String
+  examId     String
+  stageId    String?
+  targetDate DateTime?  @db.Date
+  isPrimary  Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam       Exam       @relation(fields: [examId], references: [id])
+  stage      ExamStage? @relation(fields: [stageId], references: [id])
+
+  @@unique([userId, examId])
+  @@map("candidate_exam_registration")
+}
+
+model CandidateConsent {
+  id          String    @id @default(cuid())
+  userId      String
+  consentType String // e.g. "terms_privacy"
+  version     String // version of the notice the candidate accepted
+  grantedAt   DateTime  @default(now())
+  withdrawnAt DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consentType])
+  @@map("candidate_consent")
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique // sha256 of the cookie token; the raw token is never stored
+  userId    String
+  userAgent String?
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+enum OtpChannel {
+  EMAIL
+  SMS
+}
+
+model OtpRequest {
+  id          String     @id @default(cuid())
+  channel     OtpChannel
+  destination String
+  codeHash    String
+  attempts    Int        @default(0)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@index([destination, createdAt])
+  @@map("otp_requests")
+}
+
+// ───────────────────────────── Governance ─────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String // e.g. "question.approve"
+  entityType String
+  entityId   String?
+  summary    String?
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ───────────────────────────── Exams & syllabus ─────────────────────────────
+
+enum LifecycleStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+model ExamCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  exams     Exam[]
+
+  @@map("exam_category")
+}
+
+model Exam {
+  id            String                      @id @default(cuid())
+  categoryId    String
+  code          String                      @unique // e.g. "TNPSC-G1", used in Excel uploads
+  name          String
+  description   String?
+  isActive      Boolean                     @default(true)
+  createdAt     DateTime                    @default(now())
+  category      ExamCategory                @relation(fields: [categoryId], references: [id])
+  versions      ExamVersion[]
+  registrations CandidateExamRegistration[]
+  questionMaps  QuestionExamMap[]
+
+  @@map("exam_master")
+}
+
+// An exam cycle/pattern, e.g. "2026 notification". New pattern = new version.
+model ExamVersion {
+  id            String          @id @default(cuid())
+  examId        String
+  label         String
+  effectiveFrom DateTime?       @db.Date
+  effectiveTo   DateTime?       @db.Date
+  status        LifecycleStatus @default(ACTIVE)
+  createdAt     DateTime        @default(now())
+  exam          Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  stages        ExamStage[]
+
+  @@unique([examId, label])
+  @@map("exam_version")
+}
+
+model ExamStage {
+  id               String                      @id @default(cuid())
+  examVersionId    String
+  code             String // e.g. "PRELIMS", used in Excel uploads
+  name             String
+  sortOrder        Int                         @default(0)
+  examVersion      ExamVersion                 @relation(fields: [examVersionId], references: [id], onDelete: Cascade)
+  syllabusVersions SyllabusVersion[]
+  blueprints       ExamBlueprint[]
+  registrations    CandidateExamRegistration[]
+  questionMaps     QuestionExamMap[]
+
+  @@unique([examVersionId, code])
+  @@map("exam_stage")
+}
+
+model SyllabusVersion {
+  id            String          @id @default(cuid())
+  stageId       String
+  label         String
+  effectiveFrom DateTime?       @db.Date
+  status        LifecycleStatus @default(ACTIVE)
+  createdAt     DateTime        @default(now())
+  stage         ExamStage       @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  items         SyllabusItem[]
+  blueprints    ExamBlueprint[]
+
+  @@unique([stageId, label])
+  @@map("syllabus_version")
+}
+
+// Which topics belong to a syllabus version. Topics themselves are shared masters.
+model SyllabusItem {
+  syllabusVersionId String
+  topicId           String
+  sortOrder         Int             @default(0)
+  syllabusVersion   SyllabusVersion @relation(fields: [syllabusVersionId], references: [id], onDelete: Cascade)
+  topic             Topic           @relation(fields: [topicId], references: [id])
+
+  @@id([syllabusVersionId, topicId])
+  @@map("syllabus_mapping")
+}
+
+model Subject {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  topics    Topic[]
+
+  @@map("subject_master")
+}
+
+model Topic {
+  id            String             @id @default(cuid())
+  subjectId     String
+  name          String
+  subject       Subject            @relation(fields: [subjectId], references: [id])
+  subtopics     Subtopic[]
+  concepts      Concept[]
+  syllabusItems SyllabusItem[]
+  questionMaps  QuestionTopicMap[]
+
+  @@unique([subjectId, name])
+  @@map("topic_master")
+}
+
+model Subtopic {
+  id           String             @id @default(cuid())
+  topicId      String
+  name         String
+  topic        Topic              @relation(fields: [topicId], references: [id])
+  concepts     Concept[]
+  questionMaps QuestionTopicMap[]
+
+  @@unique([topicId, name])
+  @@map("subtopic_master")
+}
+
+model Concept {
+  id           String             @id @default(cuid())
+  topicId      String
+  subtopicId   String?
+  name         String
+  topic        Topic              @relation(fields: [topicId], references: [id])
+  subtopic     Subtopic?          @relation(fields: [subtopicId], references: [id])
+  questionMaps QuestionTopicMap[]
+
+  @@unique([topicId, name])
+  @@map("concept_master")
+}
+
+// Paper structure and marking rules for one stage (used by the Test Hall in Phase 1B).
+model ExamBlueprint {
+  id                     String           @id @default(cuid())
+  stageId                String
+  syllabusVersionId      String?
+  version                Int              @default(1)
+  name                   String
+  totalQuestions         Int
+  maximumMarks           Decimal          @db.Decimal(8, 2)
+  durationMinutes        Int
+  sectionalTiming        Boolean          @default(false)
+  negativeMarks          Decimal          @default(0) @db.Decimal(6, 3)
+  sections               Json? // [{ name, subject, questions, minutes? }]
+  difficultyDistribution Json? // { EASY: 30, MODERATE: 50, DIFFICULT: 20 }
+  status                 LifecycleStatus  @default(DRAFT)
+  createdAt              DateTime         @default(now())
+  stage                  ExamStage        @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  syllabusVersion        SyllabusVersion? @relation(fields: [syllabusVersionId], references: [id])
+
+  @@unique([stageId, version])
+  @@map("exam_blueprint")
+}
+
+// ───────────────────────────── Question bank ─────────────────────────────
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  ASSERTION_REASON
+  NUMERICAL
+  FILL_BLANK
+}
+
+enum Difficulty {
+  EASY
+  MODERATE
+  DIFFICULT
+  VERY_DIFFICULT
+}
+
+enum VersionStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  SUPERSEDED
+}
+
+enum QuestionOrigin {
+  MANUAL
+  IMPORT
+  AI
+}
+
+enum SourceType {
+  ORIGINAL
+  PREVIOUS_YEAR
+  LICENSED
+  AI_GENERATED
+}
+
+model Question {
+  id                 String         @id @default(cuid())
+  code               String         @unique // human-readable, e.g. "Q-000123"; reuse it in Excel to update
+  type               QuestionType
+  language           String         @default("en")
+  origin             QuestionOrigin @default(MANUAL)
+  // The approved version candidates see. Null until first approval.
+  publishedVersionId String?        @unique
+  // When the published version becomes visible to candidates.
+  releaseAt          DateTime?
+  retiredAt          DateTime?
+  batchId            String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  publishedVersion QuestionVersion?   @relation("Published", fields: [publishedVersionId], references: [id])
+  versions         QuestionVersion[]  @relation("Versions")
+  batch            ImportBatch?       @relation(fields: [batchId], references: [id])
+  topicMaps        QuestionTopicMap[]
+  examMaps         QuestionExamMap[]
+  source           QuestionSource?
+  reviews          QuestionReview[]
+  importRows       ImportBatchRow[]
+
+  @@index([releaseAt])
+  @@map("question_master")
+}
+
+// Immutable content snapshot. Edits create a new version; old versions are kept forever.
+model QuestionVersion {
+  id            String        @id @default(cuid())
+  questionId    String
+  versionNumber Int
+  status        VersionStatus @default(DRAFT)
+  stem          String
+  difficulty    Difficulty    @default(MODERATE)
+  marks         Decimal       @default(1) @db.Decimal(6, 3)
+  negativeMarks Decimal       @default(0) @db.Decimal(6, 3)
+  explanation   String?
+  imageUrl      String?
+  // Normalised stem hash, used to catch duplicates on import.
+  contentHash   String
+  changeNote    String?
+  authorId      String?
+  createdAt     DateTime      @default(now())
+
+  question    Question            @relation("Versions", fields: [questionId], references: [id], onDelete: Cascade)
+  publishedOf Question?           @relation("Published")
+  author      User?               @relation("VersionAuthor", fields: [authorId], references: [id])
+  options     QuestionOption[]
+  answerKeys  QuestionAnswerKey[]
+  reviews     QuestionReview[]
+
+  @@unique([questionId, versionNumber])
+  @@index([contentHash])
+  @@index([status])
+  @@map("question_version")
+}
+
+model QuestionOption {
+  id        String          @id @default(cuid())
+  versionId String
+  label     String // "A", "B", ...
+  content   String
+  sortOrder Int
+  version   QuestionVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, label])
+  @@map("question_options")
+}
+
+// Answer keys are versioned too, so a correction never rewrites history.
+model QuestionAnswerKey {
+  id         String          @id @default(cuid())
+  versionId  String
+  keyVersion Int             @default(1)
+  // SINGLE_CHOICE/TRUE_FALSE/ASSERTION_REASON: { options: ["B"] }
+  // MULTIPLE_CHOICE: { options: ["A","C"] }
+  // NUMERICAL: { value: 12.5, tolerance: 0.01 }
+  // FILL_BLANK: { accepted: ["photosynthesis"] }
+  correct    Json
+  isCurrent  Boolean         @default(true)
+  reason     String?
+  createdAt  DateTime        @default(now())
+  version    QuestionVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, keyVersion])
+  @@map("question_answer_key")
+}
+
+model QuestionTopicMap {
+  questionId String
+  topicId    String
+  subtopicId String?
+  conceptId  String?
+  weight     Decimal   @default(1) @db.Decimal(4, 2)
+  question   Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  topic      Topic     @relation(fields: [topicId], references: [id])
+  subtopic   Subtopic? @relation(fields: [subtopicId], references: [id])
+  concept    Concept?  @relation(fields: [conceptId], references: [id])
+
+  @@id([questionId, topicId])
+  @@index([topicId])
+  @@map("question_topic_mapping")
+}
+
+model QuestionExamMap {
+  questionId String
+  examId     String
+  stageId    String?
+  question   Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  exam       Exam       @relation(fields: [examId], references: [id])
+  stage      ExamStage? @relation(fields: [stageId], references: [id])
+
+  @@id([questionId, examId])
+  @@index([examId])
+  @@map("question_exam_mapping")
+}
+
+model QuestionSource {
+  questionId   String     @id
+  sourceType   SourceType @default(ORIGINAL)
+  examName     String?
+  year         Int?
+  reference    String?
+  rightsStatus String?
+  question     Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("question_source")
+}
+
+enum ReviewDecision {
+  APPROVED
+  REJECTED
+}
+
+model QuestionReview {
+  id         String          @id @default(cuid())
+  questionId String
+  versionId  String
+  reviewerId String
+  decision   ReviewDecision
+  notes      String?
+  createdAt  DateTime        @default(now())
+  question   Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  version    QuestionVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  reviewer   User            @relation(fields: [reviewerId], references: [id])
+
+  @@map("question_review")
+}
+
+// ───────────────────────────── Excel import batches ─────────────────────────────
+
+enum BatchStatus {
+  VALIDATED // file checked, nothing saved to the bank yet
+  IMPORTED // valid rows saved as drafts
+  DISCARDED
+}
+
+model ImportBatch {
+  id                  String           @id @default(cuid())
+  name                String
+  fileName            String
+  status              BatchStatus      @default(VALIDATED)
+  createMissingTopics Boolean          @default(false)
+  totalRows           Int
+  validRows           Int
+  errorRows           Int
+  releaseAt           DateTime? // scheduled release for approved questions in this batch
+  uploadedById        String
+  createdAt           DateTime         @default(now())
+  importedAt          DateTime?
+  uploadedBy          User             @relation(fields: [uploadedById], references: [id])
+  rows                ImportBatchRow[]
+  questions           Question[]
+
+  @@index([createdAt])
+  @@map("import_batch")
+}
+
+enum RowAction {
+  CREATE
+  UPDATE
+  ERROR
+}
+
+model ImportBatchRow {
+  id         String      @id @default(cuid())
+  batchId    String
+  rowNumber  Int
+  action     RowAction
+  data       Json // normalised row
+  errors     Json? // string[]
+  warnings   Json? // string[]
+  questionId String?
+  batch      ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  question   Question?   @relation(fields: [questionId], references: [id])
+
+  @@unique([batchId, rowNumber])
+  @@map("import_batch_row")
+}
