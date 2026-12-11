@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["exceljs"],
   experimental: {
     serverActions: { bodySizeLimit: "12mb" },
+    // Hostinger's build sandbox blocks loopback TCP, so Turbopack's default child-process loader
+    // workers (used for @tailwindcss/turbopack on CSS) can't connect. Worker threads need no socket.
+    turbopackPluginRuntimeStrategy: "workerThreads",
   },
   turbopack: {
     rules: {
