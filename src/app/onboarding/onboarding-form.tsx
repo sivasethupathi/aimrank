@@ -46,7 +46,7 @@ export function OnboardingForm({ groups, languages, defaultName }: { groups: Exa
         <input type="checkbox" name="consent" value="yes" className="mt-1 accent-indigo-600" />
         <span>
           I agree to the <Link href="/terms" className="text-indigo-600 underline">terms</Link> and{" "}
-          <Link href="/privacy" className="text-indigo-600 underline">privacy notice</Link>. PublicExam stores my answers to measure my progress.
+          <Link href="/privacy" className="text-indigo-600 underline">privacy notice</Link>. AimRank stores my answers to measure my progress.
         </span>
       </label>
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}

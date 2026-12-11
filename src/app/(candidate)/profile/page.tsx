@@ -73,7 +73,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
 
       <Card>
         <h2 className="font-semibold">Your data</h2>
-        <p className="mt-1 text-sm text-slate-600">Download everything PublicExam stores about you. To delete your account, write to support; deletion requests are handled under the privacy notice.</p>
+        <p className="mt-1 text-sm text-slate-600">Download everything AimRank stores about you. To delete your account, write to support; deletion requests are handled under the privacy notice.</p>
         <a href="/api/me/export" className={`${btn.secondary} mt-3`}>Download my data</a>
       </Card>
     </div>

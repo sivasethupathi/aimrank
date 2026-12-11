@@ -9,7 +9,7 @@ import type { Identifier } from "./identifier";
  *   configured, codes are printed to the server log in development and refused in production.
  */
 export async function sendOtp(id: Identifier, code: string): Promise<void> {
-  const text = `Your PublicExam login code is ${code}. It expires in 10 minutes. Do not share it.`;
+  const text = `Your AimRank login code is ${code}. It expires in 10 minutes. Do not share it.`;
 
   if (id.kind === "email" && process.env.SMTP_HOST) {
     const transport = nodemailer.createTransport({
@@ -21,7 +21,7 @@ export async function sendOtp(id: Identifier, code: string): Promise<void> {
         : undefined,
     });
     await transport.sendMail({
-      from: process.env.MAIL_FROM ?? "PublicExam <no-reply@localhost>",
+      from: process.env.MAIL_FROM ?? "AimRank <no-reply@localhost>",
       to: id.value,
       subject: `Your login code: ${code}`,
       text,

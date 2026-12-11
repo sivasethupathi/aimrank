@@ -7,7 +7,7 @@ export default async function CandidateLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-full flex-1 flex-col">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
-          <Link href="/home" className="text-lg font-semibold text-indigo-700">PublicExam</Link>
+          <Link href="/home" className="text-lg font-semibold text-indigo-700">AimRank</Link>
           <nav className="flex flex-1 gap-4 text-sm text-slate-600">
             <Link href="/home" className="hover:text-slate-900">Home</Link>
             <Link href="/profile" className="hover:text-slate-900">Profile</Link>

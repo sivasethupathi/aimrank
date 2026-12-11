@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     <div className="flex min-h-full flex-1">
       <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:block">
         <div className="px-5 py-4">
-          <Link href="/admin" className="text-lg font-semibold text-indigo-700">PublicExam</Link>
+          <Link href="/admin" className="text-lg font-semibold text-indigo-700">AimRank</Link>
           <div className="text-xs text-slate-500">Admin</div>
         </div>
         <nav className="space-y-0.5 px-3 text-sm">
