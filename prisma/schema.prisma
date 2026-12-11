@@ -1,4 +1,4 @@
-// PublicExam / aimrank database schema
+// AimRank database schema
 // Phase 1A: accounts, governance, exams & syllabus, central question bank, import batches.
 // Later phases add tests, responses, mastery, courses and community tables.
 

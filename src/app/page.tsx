@@ -17,14 +17,14 @@ export default async function Landing() {
   return (
     <div className="flex flex-1 flex-col">
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4">
-        <span className="text-lg font-semibold text-indigo-700">PublicExam</span>
+        <span className="text-lg font-semibold text-indigo-700">AimRank</span>
         <Link href={cta} className={btn.secondary}>{user ? "Open" : "Log in"}</Link>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4">
         <section className="py-16 text-center sm:py-24">
           <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">Practice. Analyse. Improve. Succeed.</h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-600">
-            PublicExam remembers every answer you give, finds the gaps in your preparation and helps you close them before exam day.
+            AimRank remembers every answer you give, finds the gaps in your preparation and helps you close them before exam day.
           </p>
           <div className="mt-8 flex justify-center gap-3">
             <Link href={cta} className={`${btn.primary} px-6 py-3 text-base`}>Start practising free</Link>

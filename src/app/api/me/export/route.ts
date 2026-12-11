@@ -18,7 +18,7 @@ export async function GET() {
   return new NextResponse(JSON.stringify(data, null, 2), {
     headers: {
       "content-type": "application/json",
-      "content-disposition": `attachment; filename="publicexam-my-data.json"`,
+      "content-disposition": `attachment; filename="aimrank-my-data.json"`,
     },
   });
 }

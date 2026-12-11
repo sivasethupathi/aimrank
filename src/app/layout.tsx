@@ -6,7 +6,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "PublicExam: Practice. Analyse. Improve. Succeed.", template: "%s · PublicExam" },
+  title: { default: "AimRank: Practice. Analyse. Improve. Succeed.", template: "%s · AimRank" },
   description: "Exam preparation for Banking, SSC, UPSC, TNPSC, Railways and more: daily practice, mock tests and personalised improvement.",
 };
 

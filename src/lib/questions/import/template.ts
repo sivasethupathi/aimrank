@@ -4,7 +4,7 @@ import { TEMPLATE_COLUMNS } from "./columns";
 /** Builds the downloadable upload template: a Questions sheet with one example row, and an Instructions sheet. */
 export async function buildTemplate(examples: { exam: string; subject: string; topic: string }[] = []): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "PublicExam";
+  wb.creator = "AimRank";
   const sheet = wb.addWorksheet("Questions", { views: [{ state: "frozen", ySplit: 1 }] });
   sheet.columns = TEMPLATE_COLUMNS.map((c) => ({
     header: c.label,

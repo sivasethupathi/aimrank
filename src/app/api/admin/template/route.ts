@@ -17,7 +17,7 @@ export async function GET() {
   return new NextResponse(new Uint8Array(buf), {
     headers: {
       "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "content-disposition": 'attachment; filename="publicexam-question-template.xlsx"',
+      "content-disposition": 'attachment; filename="aimrank-question-template.xlsx"',
     },
   });
 }

@@ -1,6 +1,6 @@
-# PublicExam (aimrank)
+# AimRank
 
-Exam-preparation platform built from the *PublicExam Master Product Concept & Technical Specification v1.1*.
+Exam-preparation platform built from the *AimRank Master Product Concept & Technical Specification v1.1*.
 
 This repository currently contains **Phase 1A: foundation and question bank**:
 

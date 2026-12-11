@@ -14,7 +14,7 @@ export default async function OnboardingPage() {
   const groups = categories.filter((c) => c.exams.length).map((c) => ({ category: c.name, exams: c.exams }));
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-12">
-      <h1 className="text-2xl font-semibold">Welcome to PublicExam</h1>
+      <h1 className="text-2xl font-semibold">Welcome to AimRank</h1>
       <p className="mb-8 mt-1 text-slate-600">Tell us a little about your preparation so we can pick the right questions for you.</p>
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <OnboardingForm groups={groups} languages={Object.entries(LANGUAGES)} defaultName={user.name} />
